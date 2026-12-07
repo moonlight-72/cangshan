@@ -92,6 +92,9 @@ jobs:
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: "v1.2.4"
-        name: "藏山 v1.2.4"
+        # 👇 这里用 -test 后缀来区分标签，防止冲突
+        tag_name: ${{ github.ref == 'refs/heads/test' && 'v1.2.5-test' || 'v1.2.5' }}
+        name: ${{ github.ref == 'refs/heads/test' && '藏山测试版 v1.2.5' || '藏山正式版 v1.2.5' }}
+         # 👇 核心开关：如果是 test 分支，强制标记为预发布（prerelease），API 查最新版时就会自动忽略它！
+        prerelease: ${{ github.ref == 'refs/heads/test' }}
         files: android/app/build/outputs/apk/debug/app-debug.apk
