@@ -46,7 +46,7 @@ const state = {
 };
 
 let currentSettingsTemp = null;
-const APP_VERSION = "v1.2.4"; // 👈 版本号已升级
+const APP_VERSION = "v1.2.5"; // 👈 版本号已升级
 
 function uid() { return "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function todayStr() { const d = new Date(); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
@@ -113,7 +113,7 @@ async function init() {
 async function checkAppUpdate(isManual = false) {
   try {
     let repoOwner = 'moonlight-72'; 
-    let repoName = 'API-warehouse';
+    let repoName = 'cangshan'; // ⚠️ 正式仓库名
     
     const overrideUrl = localStorage.getItem('axc_registry_override');
     if (overrideUrl) {
@@ -149,7 +149,11 @@ function showUpdateDialog(newVer, downloadUrl) {
   showModal(`
     <h3>发现新版本 ${newVer}</h3>
     <div style="font-size:14px; margin-bottom:20px; line-height:1.6;">
-      修复了已知问题并优化了体验，建议立即更新。
+      修复了已知问题并优化了体验，建议立即更新。<br>
+      <span style="font-size:12px; color:#999; margin-top:8px; display:block;">如果浏览器下载失败，可复制链接去其他浏览器下载。</span>
+    </div>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn" onclick="copyText('${downloadUrl}')">🔗 复制下载链接</button>
     </div>
     <div class="btn-row">
       <button class="btn" onclick="closeModal()">稍后</button>
@@ -160,12 +164,24 @@ function showUpdateDialog(newVer, downloadUrl) {
 
 async function fetchLatestRegistry(showPopup = true) {
   try {
-    let registryUrl = 'https://moonlight-72.github.io/API-warehouse/registry.json'; 
+    let primaryUrl = 'https://cangshan1972.netlify.app/registry.json'; 
     const overrideUrl = localStorage.getItem('axc_registry_override');
-    if (overrideUrl) registryUrl = overrideUrl;
+    if (overrideUrl) primaryUrl = overrideUrl;
+
+    let res = await fetch(primaryUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
     
-    let res = await fetch(registryUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
-    if (!res || !res.ok) return; 
+    // 容灾降级
+    if ((!res || !res.ok) && !overrideUrl) {
+      const backupUrl = 'https://moonlight-72.github.io/cangshan/registry.json';
+      res = await fetch(backupUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+    }
+    
+    if (!res || !res.ok) {
+      if (overrideUrl && showPopup) {
+        alert("测试数据拉取失败！\n地址：" + primaryUrl + "\n状态码：" + (res ? res.status : "网络断开"));
+      }
+      return; 
+    }
     
     const newRegistry = await res.json();
     
@@ -187,7 +203,11 @@ async function fetchLatestRegistry(showPopup = true) {
       updateNoticeBadge();
       if (showPopup) showNewNoticesPopup();
     }
-  } catch (e) {}
+  } catch (e) {
+    if (localStorage.getItem('axc_registry_override') && showPopup) {
+      alert("程序解析报错：" + e.message);
+    }
+  }
 }
 
 function showNewNoticesPopup() {
@@ -1352,14 +1372,49 @@ function openSettings() {
   document.getElementById("s-blur").oninput = e => { document.getElementById("blurVal").textContent = e.target.value + "px"; preview(); };
   document.getElementById("s-opacity").oninput = e => { document.getElementById("opVal").textContent = e.target.value + "%"; preview(); }; preview();
   
-  document.getElementById("s-export").onclick = () => { 
-    const includeTokens = document.getElementById("s-exportTokens").checked; 
-    const sites = state.sites.map(x => { const copy = { ...x }; if (!includeTokens) { copy.accessToken = ""; copy.userId = ""; } return copy; }); 
-    const data = { app: "藏山", version: 1, exportedAt: new Date().toISOString(), includesTokens: includeTokens, settings: temp, sites }; 
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }); 
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cangshan-backup-" + todayStr() + ".json"; a.click(); URL.revokeObjectURL(a.href); 
-    toast(includeTokens ? "已导出（含令牌）" : "已导出（不含令牌）"); 
-  };
+  document.getElementById("s-export").onclick = async () => { 
+  const includeTokens = document.getElementById("s-exportTokens").checked; 
+  const sites = state.sites.map(x => { const copy = { ...x }; if (!includeTokens) { copy.accessToken = ""; copy.userId = ""; } return copy; }); 
+  const data = { app: "藏山", version: 1, exportedAt: new Date().toISOString(), includesTokens: includeTokens, settings: temp, sites }; 
+  const dataStr = JSON.stringify(data, null, 2);
+  const fileName = "cangshan-backup-" + todayStr() + ".json";
+  
+  // 🚀 核心：如果是在 App 原生环境里，调用原生文件系统和分享面板
+  if (window.Capacitor && window.Capacitor.Plugins) {
+    const { Filesystem, Share } = window.Capacitor.Plugins;
+    if (Filesystem && Share) {
+      try {
+        const result = await Filesystem.writeFile({
+          path: fileName,
+          data: dataStr,
+          directory: 'CACHE',
+          encoding: 'utf8'
+        });
+        await Share.share({
+          title: '藏山存档备份',
+          url: result.uri,
+          dialogTitle: '请选择保存位置或分享给好友'
+        });
+        return;
+      } catch (e) {
+        console.error("原生导出失败，降级到网页下载", e);
+      }
+    }
+  }
+
+  // 🌐 网页版兜底下载
+  try {
+    const blob = new Blob([dataStr], { type: "application/json" }); 
+    const a = document.createElement("a"); 
+    a.href = URL.createObjectURL(blob); 
+    a.download = fileName; 
+    a.click(); 
+    URL.revokeObjectURL(a.href); 
+    toast("已触发下载");
+  } catch (e) {
+    toast("当前环境不支持导出");
+  }
+};
   
   document.getElementById("s-import").onclick = () => document.getElementById("s-file").click();
   document.getElementById("s-file").onchange = e => { 

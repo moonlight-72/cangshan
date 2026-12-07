@@ -839,7 +839,8 @@ async function showPublishPreview() {
       <p style="font-size:12px;color:#999;">发布后将自动提交到 GitHub 仓库，Pages 自动重新部署，约 1-2 分钟生效。</p>
       <div class="btn-row" style="border:none;margin-top:20px;">
         <button class="btn" onclick="closeModal()">取消</button>
-        <button class="btn primary" id="p-confirm-btn" onclick="doPublish()">确认发布</button>
+        <button class="btn" style="border-color:var(--accent); color:var(--accent);" onclick="doPublish('test')">发布到测试分支</button>
+<button class="btn primary" onclick="doPublish('main')">发布到正式分支</button>
       </div>
     `;
     document.getElementById("modalMask").classList.add("show");
@@ -871,28 +872,38 @@ async function showPublishPreview() {
     <p style="font-size:12px;color:#999;">公告卡片可点击展开查看内容。发布后将自动提交到 GitHub，约 1-2 分钟生效。</p>
     <div class="btn-row" style="border:none;margin-top:16px;">
       <button class="btn" onclick="closeModal()">取消</button>
-      <button class="btn primary" id="p-confirm-btn" onclick="doPublish()">确认发布</button>
+      <button class="btn" style="border-color:var(--accent); color:var(--accent);" onclick="doPublish('test')">发布到测试分支</button>
+<button class="btn primary" onclick="doPublish('main')">发布到正式分支</button>
     </div>
   `;
   document.getElementById("modalMask").classList.add("show");
 }
 
-window.doPublish = async () => {
+window.doPublish = async (targetBranch = 'main') => {
+  const branchName = targetBranch === 'test' ? '测试分支 (test)' : '正式分支 (main)';
+  if (!confirm(`⚠️ 你即将把数据发布到【${branchName}】\n\n请确认这是你想要的分支！`)) {
+    return;
+  }
+
   const btn = document.getElementById("p-confirm-btn");
-  btn.disabled = true; btn.textContent = '发布中…';
+  if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
   try {
     const workerUrl = localStorage.getItem(PUBLISH_CONFIG_KEY);
     registry.updatedAt = new Date().toISOString().split('T')[0];
     const res = await fetch(workerUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: sessionPublishPassword || publishPasswordTemp, content: JSON.stringify(registry, null, 2) })
+      body: JSON.stringify({ 
+        password: sessionPublishPassword || publishPasswordTemp, 
+        content: JSON.stringify(registry, null, 2),
+        branch: targetBranch 
+      })
     });
     const data = await res.json();
     closeModal();
     saveToLocal();
     if (data.ok) {
-      alert('发布成功！GitHub 正在自动部署，约 1-2 分钟后前台生效。');
+      alert(`发布成功！目标分支：${branchName}\n\nGitHub 正在更新，Netlify 会在 1-2 分钟内自动部署生效。`);
     } else {
       if ((data.error || '').indexOf('密码') > -1) { sessionPublishPassword = ''; publishPasswordTemp = ''; }
       alert('发布失败：' + (data.error || '未知错误') + '\n\n可使用右下角"导出 JSON"手动上传到 GitHub 兜底。');
