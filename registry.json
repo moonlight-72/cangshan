@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-07",
   "notice": [
     {
       "date": "2026-11-12",
@@ -115,6 +115,12 @@
       "title": "收录站点变动",
       "content": "【变动】\n幸运熊：开注册\n\n【新增】\n付费站：桃子、Nan code\n有签到：折光\n大型渠道：硅基流动、Agnes",
       "isPinned": false
+    },
+    {
+      "date": "2026-12-07",
+      "title": "新地址",
+      "content": "新地址：\n1️⃣https://cangshan1972.netlify.app/\n2️⃣https://moonlight-72.github.io/cangshan/（仅做备用）",
+      "isPinned": true
     }
   ],
   "contact": [
