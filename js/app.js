@@ -46,7 +46,7 @@ const state = {
 };
 
 let currentSettingsTemp = null;
-const APP_VERSION = "v1.2.4"; // 👈 版本号已升级
+const APP_VERSION = "v1.2.5"; // 👈 版本号已升级
 
 function uid() { return "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function todayStr() { const d = new Date(); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
@@ -113,7 +113,7 @@ async function init() {
 async function checkAppUpdate(isManual = false) {
   try {
     let repoOwner = 'moonlight-72'; 
-    let repoName = 'API-warehouse';
+    let repoName = '你的新仓库名'; // ⚠️ 这里替换成你新建的正式仓库名
     
     const overrideUrl = localStorage.getItem('axc_registry_override');
     if (overrideUrl) {
@@ -149,7 +149,11 @@ function showUpdateDialog(newVer, downloadUrl) {
   showModal(`
     <h3>发现新版本 ${newVer}</h3>
     <div style="font-size:14px; margin-bottom:20px; line-height:1.6;">
-      修复了已知问题并优化了体验，建议立即更新。
+      修复了已知问题并优化了体验，建议立即更新。<br>
+      <span style="font-size:12px; color:#999; margin-top:8px; display:block;">如果浏览器下载失败，可复制链接去其他浏览器下载。</span>
+    </div>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn" onclick="copyText('${downloadUrl}')">🔗 复制下载链接</button>
     </div>
     <div class="btn-row">
       <button class="btn" onclick="closeModal()">稍后</button>
@@ -160,11 +164,20 @@ function showUpdateDialog(newVer, downloadUrl) {
 
 async function fetchLatestRegistry(showPopup = true) {
   try {
-    let registryUrl = 'https://moonlight-72.github.io/API-warehouse/registry.json'; 
+    // ⚠️ Netlify 正式网址
+    let primaryUrl = 'https://cangshan1972.netlify.app/registry.json'; 
     const overrideUrl = localStorage.getItem('axc_registry_override');
-    if (overrideUrl) registryUrl = overrideUrl;
+    if (overrideUrl) primaryUrl = overrideUrl;
     
-    let res = await fetch(registryUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+    let res = await fetch(primaryUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+    
+    // 容灾降级
+    if ((!res || !res.ok) && !overrideUrl) {
+      // ⚠️ GitHub Pages 备用网址
+      const backupUrl = 'https://moonlight-72.github.io/cangshan/registry.json';
+      res = await fetch(backupUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+    }
+    
     if (!res || !res.ok) return; 
     
     const newRegistry = await res.json();
@@ -1356,10 +1369,40 @@ function openSettings() {
     const includeTokens = document.getElementById("s-exportTokens").checked; 
     const sites = state.sites.map(x => { const copy = { ...x }; if (!includeTokens) { copy.accessToken = ""; copy.userId = ""; } return copy; }); 
     const data = { app: "藏山", version: 1, exportedAt: new Date().toISOString(), includesTokens: includeTokens, settings: temp, sites }; 
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }); 
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cangshan-backup-" + todayStr() + ".json"; a.click(); URL.revokeObjectURL(a.href); 
-    toast(includeTokens ? "已导出（含令牌）" : "已导出（不含令牌）"); 
+    const dataStr = JSON.stringify(data, null, 2);
+    
+    // 兼容 App 端与网页端的导出方式
+    if (navigator.share) {
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const file = new File([blob], "cangshan-backup-" + todayStr() + ".json", { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "藏山存档备份" })
+          .then(() => toast("已唤起分享"))
+          .catch((err) => { console.log("分享失败", err); fallbackExport(dataStr); });
+        return;
+      }
+    }
+    fallbackExport(dataStr);
   };
+  
+  function fallbackExport(dataStr) {
+    // 如果分享失败，直接提供下载，如果下载失败，弹窗显示文本让用户复制
+    try {
+      const blob = new Blob([dataStr], { type: "application/json" }); 
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cangshan-backup-" + todayStr() + ".json"; a.click(); URL.revokeObjectURL(a.href); 
+      toast("已触发下载");
+    } catch (e) {
+      showModal(`
+        <h3>导出存档</h3>
+        <p style="font-size:13px;color:#999;margin-bottom:10px;">当前环境无法直接下载文件，请复制下方文本，保存为 .json 文件：</p>
+        <textarea style="width:100%; height:300px; font-family:monospace; font-size:12px; padding:8px; border:1px solid var(--border); border-radius:4px;">${dataStr}</textarea>
+        <div class="btn-row" style="margin-top:12px;">
+          <button class="btn primary" onclick="copyText('${btoa(unescape(encodeURIComponent(dataStr)))}')">📋 复制全部存档 (Base64)</button>
+          <button class="btn" onclick="closeModal()">关闭</button>
+        </div>
+      `);
+    }
+  }
   
   document.getElementById("s-import").onclick = () => document.getElementById("s-file").click();
   document.getElementById("s-file").onchange = e => { 
