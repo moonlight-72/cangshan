@@ -113,7 +113,7 @@ async function init() {
 async function checkAppUpdate(isManual = false) {
   try {
     let repoOwner = 'moonlight-72'; 
-    let repoName = '你的新仓库名'; // ⚠️ 这里替换成你新建的正式仓库名
+    let repoName = 'cangshan'; // ⚠️ 正式仓库名
     
     const overrideUrl = localStorage.getItem('axc_registry_override');
     if (overrideUrl) {
@@ -164,21 +164,24 @@ function showUpdateDialog(newVer, downloadUrl) {
 
 async function fetchLatestRegistry(showPopup = true) {
   try {
-    // ⚠️ Netlify 正式网址
     let primaryUrl = 'https://cangshan1972.netlify.app/registry.json'; 
     const overrideUrl = localStorage.getItem('axc_registry_override');
     if (overrideUrl) primaryUrl = overrideUrl;
-    
+
     let res = await fetch(primaryUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
     
     // 容灾降级
     if ((!res || !res.ok) && !overrideUrl) {
-      // ⚠️ GitHub Pages 备用网址
       const backupUrl = 'https://moonlight-72.github.io/cangshan/registry.json';
       res = await fetch(backupUrl + '?_=' + Date.now(), { cache: 'no-store' }).catch(() => null);
     }
     
-    if (!res || !res.ok) return; 
+    if (!res || !res.ok) {
+      if (overrideUrl && showPopup) {
+        alert("测试数据拉取失败！\n地址：" + primaryUrl + "\n状态码：" + (res ? res.status : "网络断开"));
+      }
+      return; 
+    }
     
     const newRegistry = await res.json();
     
@@ -200,7 +203,11 @@ async function fetchLatestRegistry(showPopup = true) {
       updateNoticeBadge();
       if (showPopup) showNewNoticesPopup();
     }
-  } catch (e) {}
+  } catch (e) {
+    if (localStorage.getItem('axc_registry_override') && showPopup) {
+      alert("程序解析报错：" + e.message);
+    }
+  }
 }
 
 function showNewNoticesPopup() {
