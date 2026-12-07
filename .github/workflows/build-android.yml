@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "test" ] # 👈 这里改成了 test
   workflow_dispatch:
 
 jobs:
@@ -46,21 +46,33 @@ jobs:
         npx cap sync android
         npx capacitor-assets generate --android
 
-    # 👇 终极杀招：写入钥匙，并强行修改 Gradle 配置，指定死路径
-    - name: Force Fix Keystore and Gradle Config
+    # 👇 核心修复：强行篡改 Gradle，强制使用固定的签名文件
+    - name: Force Inject Fixed Keystore
       run: |
         CLEAN_BASE64=$(echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '\n\r ')
         
-        # 1. 把钥匙塞进工程目录
+        # 1. 放进系统目录
+        mkdir -p ~/.android
+        echo "$CLEAN_BASE64" | base64 -d > ~/.android/debug.keystore
+        
+        # 2. 放进工程目录
         echo "$CLEAN_BASE64" | base64 -d > android/app/debug.keystore
         
-        # 2. 用 Python 强行篡改 build.gradle 文件
+        SIZE=$(stat -c%s android/app/debug.keystore)
+        echo "Keystore 文件大小: $SIZE 字节"
+        if [ "$SIZE" -lt 1000 ]; then
+          echo "❌ 错误: Keystore 文件太小，请检查 GitHub Secrets！"
+          exit 1
+        fi
+
+    # 强行修改 build.gradle 配置
+    - name: Inject Keystore Config to Gradle
+      run: |
         python3 -c "
         import re
         with open('android/app/build.gradle', 'r') as f:
             content = f.read()
         
-        # 插入固定的签名配置
         signing_config = '''
         signingConfigs {
             debug {
@@ -76,7 +88,6 @@ jobs:
             }
         '''
         
-        # 把原来的 buildTypes 替换掉
         content = re.sub(r'buildTypes\s*\{', signing_config, content, count=1)
         
         with open('android/app/build.gradle', 'w') as f:
@@ -92,6 +103,7 @@ jobs:
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: "v1.2.4"
-        name: "藏山 v1.2.4"
+        # 👇 分支判断逻辑：test -> 测试版；main -> 正式版
+        tag_name: ${{ github.ref == 'refs/heads/test' && 'v1.2.5-test' || 'v1.2.5' }}
+        name: ${{ github.ref == 'refs/heads/test' && '藏山测试版 v1.2.5' || '藏山正式版 v1.2.5' }}
         files: android/app/build/outputs/apk/debug/app-debug.apk
