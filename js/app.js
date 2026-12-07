@@ -1365,44 +1365,49 @@ function openSettings() {
   document.getElementById("s-blur").oninput = e => { document.getElementById("blurVal").textContent = e.target.value + "px"; preview(); };
   document.getElementById("s-opacity").oninput = e => { document.getElementById("opVal").textContent = e.target.value + "%"; preview(); }; preview();
   
-  document.getElementById("s-export").onclick = () => { 
-    const includeTokens = document.getElementById("s-exportTokens").checked; 
-    const sites = state.sites.map(x => { const copy = { ...x }; if (!includeTokens) { copy.accessToken = ""; copy.userId = ""; } return copy; }); 
-    const data = { app: "藏山", version: 1, exportedAt: new Date().toISOString(), includesTokens: includeTokens, settings: temp, sites }; 
-    const dataStr = JSON.stringify(data, null, 2);
-    
-    // 兼容 App 端与网页端的导出方式
-    if (navigator.share) {
-      const blob = new Blob([dataStr], { type: "application/json" });
-      const file = new File([blob], "cangshan-backup-" + todayStr() + ".json", { type: "application/json" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: "藏山存档备份" })
-          .then(() => toast("已唤起分享"))
-          .catch((err) => { console.log("分享失败", err); fallbackExport(dataStr); });
+  document.getElementById("s-export").onclick = async () => { 
+  const includeTokens = document.getElementById("s-exportTokens").checked; 
+  const sites = state.sites.map(x => { const copy = { ...x }; if (!includeTokens) { copy.accessToken = ""; copy.userId = ""; } return copy; }); 
+  const data = { app: "藏山", version: 1, exportedAt: new Date().toISOString(), includesTokens: includeTokens, settings: temp, sites }; 
+  const dataStr = JSON.stringify(data, null, 2);
+  const fileName = "cangshan-backup-" + todayStr() + ".json";
+  
+  // 🚀 核心：如果是在 App 原生环境里，调用原生文件系统和分享面板
+  if (window.Capacitor && window.Capacitor.Plugins) {
+    const { Filesystem, Share } = window.Capacitor.Plugins;
+    if (Filesystem && Share) {
+      try {
+        const result = await Filesystem.writeFile({
+          path: fileName,
+          data: dataStr,
+          directory: 'CACHE',
+          encoding: 'utf8'
+        });
+        await Share.share({
+          title: '藏山存档备份',
+          url: result.uri,
+          dialogTitle: '请选择保存位置或分享给好友'
+        });
         return;
+      } catch (e) {
+        console.error("原生导出失败，降级到网页下载", e);
       }
     }
-    fallbackExport(dataStr);
-  };
-  
-  function fallbackExport(dataStr) {
-    // 如果分享失败，直接提供下载，如果下载失败，弹窗显示文本让用户复制
-    try {
-      const blob = new Blob([dataStr], { type: "application/json" }); 
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cangshan-backup-" + todayStr() + ".json"; a.click(); URL.revokeObjectURL(a.href); 
-      toast("已触发下载");
-    } catch (e) {
-      showModal(`
-        <h3>导出存档</h3>
-        <p style="font-size:13px;color:#999;margin-bottom:10px;">当前环境无法直接下载文件，请复制下方文本，保存为 .json 文件：</p>
-        <textarea style="width:100%; height:300px; font-family:monospace; font-size:12px; padding:8px; border:1px solid var(--border); border-radius:4px;">${dataStr}</textarea>
-        <div class="btn-row" style="margin-top:12px;">
-          <button class="btn primary" onclick="copyText('${btoa(unescape(encodeURIComponent(dataStr)))}')">📋 复制全部存档 (Base64)</button>
-          <button class="btn" onclick="closeModal()">关闭</button>
-        </div>
-      `);
-    }
   }
+
+  // 🌐 网页版兜底下载
+  try {
+    const blob = new Blob([dataStr], { type: "application/json" }); 
+    const a = document.createElement("a"); 
+    a.href = URL.createObjectURL(blob); 
+    a.download = fileName; 
+    a.click(); 
+    URL.revokeObjectURL(a.href); 
+    toast("已触发下载");
+  } catch (e) {
+    toast("当前环境不支持导出");
+  }
+};
   
   document.getElementById("s-import").onclick = () => document.getElementById("s-file").click();
   document.getElementById("s-file").onchange = e => { 
