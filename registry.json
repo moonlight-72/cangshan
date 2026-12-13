@@ -160,8 +160,8 @@
     },
     {
       "date": "2026-12-13",
-      "title": "更新2站点，新增7站点",
-      "content": "【变动】\n银杏：关注册\n悦：开签到，充值5r解锁\n\n【新增】\n付费站：nian、bigbig、OAI Route、砂糖酒馆\n有签到：Penguin go、棉云\n大型渠道：volink",
+      "title": "更新3站点，新增7站点",
+      "content": "【变动】\n银杏：关注册\n悦：开签到，充值5r解锁\n北执：签到暂关\n\n【新增】\n付费站：nian、bigbig、OAI Route、砂糖酒馆\n有签到：Penguin go、棉云\n大型渠道：volink",
       "isPinned": false
     }
   ],
@@ -956,7 +956,8 @@
       "group": "有签到",
       "tags": [
         "试吃不确定",
-        "生图"
+        "生图",
+        "暂关签到"
       ],
       "note": "QQ群1102159421，试吃不确定，可生图，公益站转付费站，便宜"
     },
