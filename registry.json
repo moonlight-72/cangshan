@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-17",
   "notice": [
     {
       "date": "2026-11-12",
@@ -169,6 +169,12 @@
       "title": "更新3站点，新增3站点，删除1站点",
       "content": "【变动】\n十二月：备注新增补空回网站\n初雪：网址变更，收录站点链接已更新\nHopLoom：签到暂关\n\n【新增】\n公益站：Open minds\n有签到：Fir\n限制签到：bazi\n\n【删除】\n有签到：路明非",
       "isPinned": false
+    },
+    {
+      "date": "2026-12-16",
+      "title": "新增4站点",
+      "content": "【新增】\n付费站：白鹭、信书、youkies\n有签到：悦阁",
+      "isPinned": false
     }
   ],
   "contact": [
@@ -205,7 +211,16 @@
     "抗截断",
     "常用",
     "新增",
-    "暂关签到"
+    "暂关签到",
+    "Gemini",
+    "Claude",
+    "GPT",
+    "DeepSeek",
+    "GLM",
+    "Grok",
+    "Kimi",
+    "MiniMax",
+    "Qwen"
   ],
   "sites": [
     {
@@ -2205,6 +2220,73 @@
         "新增"
       ],
       "note": "试吃0.2\n有gemini4系列，有生图，太子0.04/次，3.8f0.02/次"
+    },
+    {
+      "id": "r_1797348942386",
+      "name": "白鹭",
+      "invite": "https://www.egret.asia/sign-up?aff=deLQ",
+      "group": "付费站",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增"
+      ],
+      "note": "试吃0.8，模型较少按量为主，有生图"
+    },
+    {
+      "id": "r_1797387609793",
+      "name": "悦阁",
+      "invite": "https://cn.yuego.top/sign-up?aff=oQau",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "生图",
+        "抗截断",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek"
+      ],
+      "note": "QQ群1135097370，试吃1，有防截断\n3.8f0.015/次，4n0.08/次，生图gpt0.015/次"
+    },
+    {
+      "id": "r_1797387959595",
+      "name": "信书",
+      "invite": "https://api.astroflowing.com/sign-up?aff=oqIn",
+      "group": "付费站",
+      "tags": [
+        "无试吃",
+        "生图",
+        "抗截断",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek",
+        "GLM",
+        "Grok",
+        "Kimi",
+        "MiniMax",
+        "Qwen"
+      ],
+      "note": "QQ群1108545334，无试吃，有抗截断\n3.8f0.025/次，4n0.065/次，GPT生图0.008/次"
+    },
+    {
+      "id": "r_1797388716193",
+      "name": "youkies",
+      "invite": "https://newapi-us.youkies.space/register?aff=nwGp",
+      "group": "付费站",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "Grok"
+      ],
+      "note": "QQ群1055124969，试吃2\n3.8f0.02/次，4n0.05次，GPT生图0.12/次"
     }
   ]
 }
