@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-17",
   "notice": [
     {
       "date": "2026-11-12",
@@ -119,7 +119,7 @@
     {
       "date": "2026-12-07",
       "title": "工具更名及地址迁移",
-      "content": "本工具更名为“藏山”，仓库已迁移更新，此后的更新及维护将集中于新仓库地址，旧地址停止更新\n\n新地址：\n1️⃣https://cangshan1972.netlify.app/\n2️⃣https://moonlight-72.github.io/cangshan/（仅做备用）\n\nAPP版本测试中",
+      "content": "本工具更名为“藏山”，仓库已迁移更新，此后的更新及维护将集中于新仓库地址，旧地址停止更新\n\n新地址：\n1️⃣https://cangshan-8cr.pages.dev/（主地址）\n2️⃣https://cangshan1972.netlify.app/（备用）\n3️⃣https://moonlight-72.github.io/cangshan/（备用）\n\n地址2️⃣可能因为流量限制访问，每月刷新，停用时切换其他网址导入存档即可\n⚠️及时存档\nAPP版本测试中",
       "isPinned": true
     },
     {
@@ -161,7 +161,19 @@
     {
       "date": "2026-12-13",
       "title": "更新3站点，新增11站点",
-      "content": "【变动】\n银杏：关注册\n悦：开签到，充值5r解锁\n北执：签到暂关\n\n【新增】\n付费站：nian、bigbig、OAI Route、砂糖酒馆、棉花糖\n有签到：Penguin go、棉云、1gg、Timo\n限制签到：飞光\n大型渠道：volink",
+      "content": "【变动】\n银杏：关注册\n悦：开签到，充值5r解锁\n北执：签到暂关\n玖时：主网址更换，收录站点链接已更新\n\n【新增】\n付费站：nian、bigbig、OAI Route、砂糖酒馆、棉花糖\n有签到：Penguin go、绵云、1gg、Timo\n限制签到：飞光\n大型渠道：volink",
+      "isPinned": false
+    },
+    {
+      "date": "2026-12-14",
+      "title": "更新3站点，新增3站点，删除1站点",
+      "content": "【变动】\n十二月：备注新增补空回网站\n初雪：网址变更，收录站点链接已更新\nHopLoom：签到暂关\n\n【新增】\n公益站：Open minds\n有签到：Fir\n限制签到：bazi\n\n【删除】\n有签到：路明非",
+      "isPinned": false
+    },
+    {
+      "date": "2026-12-16",
+      "title": "新增4站点",
+      "content": "【新增】\n付费站：白鹭、信书、youkies\n有签到：悦阁",
       "isPinned": false
     }
   ],
@@ -185,7 +197,6 @@
     "有签到",
     "限制签到",
     "生图站",
-    "未分组",
     "大型渠道"
   ],
   "presetTags": [
@@ -200,7 +211,16 @@
     "抗截断",
     "常用",
     "新增",
-    "暂关签到"
+    "暂关签到",
+    "Gemini",
+    "Claude",
+    "GPT",
+    "DeepSeek",
+    "GLM",
+    "Grok",
+    "Kimi",
+    "MiniMax",
+    "Qwen"
   ],
   "sites": [
     {
@@ -625,7 +645,7 @@
     {
       "id": "s1",
       "name": "玖时",
-      "invite": "https://api-cf.jiushi.xin/register?aff=ZLi1",
+      "invite": "https://api-1.jiushi.xin/register?aff=ZLi1",
       "group": "有签到",
       "tags": [
         "试吃",
@@ -1459,7 +1479,7 @@
     {
       "id": "r_1795569466245",
       "name": "初雪",
-      "invite": "https://thefirstsnow.top/sign-up?aff=mrK4",
+      "invite": "https://thefirstsnow.net/sign-up?aff=mrK4",
       "group": "限制签到",
       "tags": [
         "试吃"
@@ -1610,7 +1630,8 @@
       "group": "有签到",
       "tags": [
         "试吃",
-        "生图"
+        "生图",
+        "暂关签到"
       ],
       "note": "QQ群1104376762，试吃5需要进群领，有生图"
     },
@@ -1918,18 +1939,6 @@
       "note": "QQ群753555146，试吃0.5，进群额外2.5，有生图\n太子0.06/次，3.8f0.018/次"
     },
     {
-      "id": "r_1796948323330",
-      "name": "路明非",
-      "invite": "https://lumingfei.cc/sign-up?aff=J7NQ",
-      "group": "有签到",
-      "tags": [
-        "试吃",
-        "抗截断",
-        "新增"
-      ],
-      "note": "QQ群615894348，试吃5站内自助领取，签到5，有抗截断，目前只有gemini，不定时开放注册"
-    },
-    {
       "id": "r_1796948686156",
       "name": "伍六柒",
       "invite": "https://api.fivesixseven.xyz/sign-up?aff=qNsr",
@@ -1975,7 +1984,7 @@
         "生图",
         "新增"
       ],
-      "note": "QQ群1137923202，试吃0.5，有生图\n充值任意额度开启签到\n太子0.05/次，3.8f0.02/次"
+      "note": "QQ群1137923202，试吃0.5，有生图\n空回网站https://ledger.shieryue.org/\n充值任意额度开启签到\n太子0.05/次，3.8f0.02/次"
     },
     {
       "id": "r_1796950158245",
@@ -1999,7 +2008,7 @@
         "试吃",
         "新增"
       ],
-      "note": "QQ群1125521431，试吃5，进群额外10\n太子0.64/次（0.064r），3.8f0.2/次（0.02r）"
+      "note": "QQ群1125521431，试吃5，进群额外10，空回不扣费\n太子0.64/次（0.064r），3.8f0.2/次（0.02r）"
     },
     {
       "id": "r_1796968881899",
@@ -2107,7 +2116,7 @@
     },
     {
       "id": "r_1797150725147",
-      "name": "棉云",
+      "name": "绵云",
       "invite": "https://mianyunai.com/sign-up?aff=68zb",
       "group": "有签到",
       "tags": [
@@ -2177,6 +2186,107 @@
         "新增"
       ],
       "note": "QQ群1136992698，试吃1进群领，注册需要邀请码（不定期补新的）\n太子0.09/次，3.8f0.06/次"
+    },
+    {
+      "id": "r_1797177727426",
+      "name": "bazi",
+      "invite": "https://api.baziapi.xyz/?aff=DjgP",
+      "group": "限制签到",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增"
+      ],
+      "note": "QQ群1135892335，试吃8，有生图\n有抗截断有免费模型，太子1/次（0.1r），3.8f0.1/次（0.01r）\n签到要求充值10r开启"
+    },
+    {
+      "id": "r_1797216259076",
+      "name": "Open minds",
+      "invite": "https://openminds.one/register?aff=TS9RAZQGSEZ9",
+      "group": "公益站",
+      "tags": [
+        "新增"
+      ],
+      "note": "无试吃，但每天可领200额度（不累计），GPT可用（codex，gpt6和6.1）"
+    },
+    {
+      "id": "r_1797216524438",
+      "name": "Fir",
+      "invite": "https://e5x88u96.cn-hk1.rainapp.top/sign-up?aff=pVnx",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增"
+      ],
+      "note": "试吃0.2\n有gemini4系列，有生图，太子0.04/次，3.8f0.02/次"
+    },
+    {
+      "id": "r_1797348942386",
+      "name": "白鹭",
+      "invite": "https://www.egret.asia/sign-up?aff=deLQ",
+      "group": "付费站",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增"
+      ],
+      "note": "试吃0.8，模型较少按量为主，有生图"
+    },
+    {
+      "id": "r_1797387609793",
+      "name": "悦阁",
+      "invite": "https://cn.yuego.top/sign-up?aff=oQau",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "生图",
+        "抗截断",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek"
+      ],
+      "note": "QQ群1135097370，试吃1，有防截断\n3.8f0.015/次，4n0.08/次，生图gpt0.015/次"
+    },
+    {
+      "id": "r_1797387959595",
+      "name": "信书",
+      "invite": "https://api.astroflowing.com/sign-up?aff=oqIn",
+      "group": "付费站",
+      "tags": [
+        "无试吃",
+        "生图",
+        "抗截断",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek",
+        "GLM",
+        "Grok",
+        "Kimi",
+        "MiniMax",
+        "Qwen"
+      ],
+      "note": "QQ群1108545334，无试吃，有抗截断\n3.8f0.025/次，4n0.065/次，GPT生图0.008/次"
+    },
+    {
+      "id": "r_1797388716193",
+      "name": "youkies",
+      "invite": "https://newapi-us.youkies.space/register?aff=nwGp",
+      "group": "付费站",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "Grok"
+      ],
+      "note": "QQ群1055124969，试吃2\n3.8f0.02/次，4n0.05次，GPT生图0.12/次"
     }
   ]
 }
