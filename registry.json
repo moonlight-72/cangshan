@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-27",
   "notice": [
     {
       "date": "2026-11-12",
@@ -186,6 +186,12 @@
       "date": "2026-12-20",
       "title": "更新2站点",
       "content": "【变动】\n绯红酒窖：年前后关站，能吃的尽快吃\ncccccc：付费站→限制签到",
+      "isPinned": false
+    },
+    {
+      "date": "2026-12-27",
+      "title": "更新3站点，新增3站点",
+      "content": "【变动】\nlove：有签到→限制签到\n溯星：有签到→限制签到\n语渡：有签到→限制签到\n\n【新增】\n有签到：银月，羊驼，叩玉京，Main",
       "isPinned": false
     }
   ],
@@ -1545,11 +1551,11 @@
       "id": "r_1795613148933",
       "name": "love",
       "invite": "https://loveapi.fun/register?aff=PU2QRFD7MDNC",
-      "group": "有签到",
+      "group": "限制签到",
       "tags": [
         "试吃"
       ],
-      "note": "QQ群383985872，试吃1需进群绑定\n限时无门槛签到（到十二月底），有新站特价分组"
+      "note": "QQ群383985872，试吃1需进群绑定\n限时无门槛签到（到十二月底），有新站特价分组\n签到需要当日调用满10次或累计充值5r或邀请五人"
     },
     {
       "id": "r_1795739222980",
@@ -1929,11 +1935,11 @@
       "id": "r_1796948936008",
       "name": "溯星",
       "invite": "https://sxhh.online/sign-up?aff=xh87",
-      "group": "有签到",
+      "group": "限制签到",
       "tags": [
         "试吃"
       ],
-      "note": "QQ群521243702，试吃1r需进群绑定，群内签到\n太子0.05/次，3.8f0.009/次"
+      "note": "QQ群521243702，试吃1r需进群绑定，群内签到\n太子0.05/次，3.8f0.009/次\n签到要求当日调用十次或累计充值5r或累计邀请5人"
     },
     {
       "id": "r_1796949269579",
@@ -2004,13 +2010,13 @@
       "id": "r_1796974106301",
       "name": "语渡",
       "invite": "https://yuduapi.com/sign-up?aff=tS8d",
-      "group": "有签到",
+      "group": "限制签到",
       "tags": [
         "试吃",
         "生图",
         "新增"
       ],
-      "note": "QQ群1136712253，试吃15进群领，空回站内自助补，有生图，有抗截断和福利分组\n太子1.8/次（0.18r），3.8f0.35/次（0.035r）"
+      "note": "QQ群1136712253，试吃15进群领，空回站内自助补，有生图，有抗截断和福利分组\n太子1.8/次（0.18r），3.8f0.35/次（0.035r）\n签到要求当日调用5次或当日使用满1.5额度"
     },
     {
       "id": "r_1797051337051",
@@ -2417,6 +2423,71 @@
         "Qwen"
       ],
       "note": "QQ群588597983，试吃1.2，空回站内自助补\n3.8f0.06/次，克0.045/次"
+    },
+    {
+      "id": "r_1798245751268",
+      "name": "银月",
+      "invite": "https://home.silvermoon-ai.com/sign-up?aff=0JNt",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek",
+        "Kimi"
+      ],
+      "note": "QQ群1126629176，试吃1，计入赠金（签到也是赠金），赠金有效期一个月\n4n0.052/次，3.8f0.015/次"
+    },
+    {
+      "id": "r_1798336504013",
+      "name": "羊驼",
+      "invite": "https://a.yt8.top/register?aff=YUQW5DLSEHPU",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "生图",
+        "新增",
+        "GPT",
+        "DeepSeek"
+      ],
+      "note": "试吃5，有公益分组"
+    },
+    {
+      "id": "r_1798336718430",
+      "name": "叩玉京",
+      "invite": "https://www.kouyujing.icu:8443/sign-up?aff=G5K7",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek",
+        "GLM",
+        "Kimi",
+        "MiniMax"
+      ],
+      "note": "QQ群1136453361，试吃2，有生图\n3.8f0.02/次，4n0.04/次"
+    },
+    {
+      "id": "r_1798337413006",
+      "name": "Main",
+      "invite": "https://api.mainzzz.xyz/register?aff=M75W3PZ6PJZ9",
+      "group": "有签到",
+      "tags": [
+        "试吃",
+        "新增",
+        "Gemini",
+        "Claude",
+        "GPT",
+        "DeepSeek",
+        "GLM",
+        "MiniMax"
+      ],
+      "note": "试吃1.5，每天签到有500万积分/token，每周有共享池\n3.8f0.025/次，4n0.064/次"
     }
   ]
 }
