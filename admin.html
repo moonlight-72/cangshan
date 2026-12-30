@@ -95,6 +95,20 @@
     
     .pin-badge{background:var(--danger); color:#fff; font-size:10px; padding:2px 5px; border-radius:4px;}
 
+    /* 站点搜索筛选面板（第1轮新增） */
+    .filter-panel{position:sticky;top:53px;z-index:15;background:#fff;border:1.5px solid var(--border);
+      border-radius:var(--radius);padding:12px;margin-bottom:16px;box-shadow:var(--shadow)}
+    .filter-search{width:100%;padding:10px;border:1.5px solid var(--border);border-radius:var(--radius);
+      background:#fff;font-size:14px;outline:none;font-family:inherit}
+    .filter-label{font-size:12px;color:var(--text-2);font-weight:600;margin:12px 0 2px}
+    .filter-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;
+      padding-top:10px;border-top:1px dashed #eee;font-size:12px;color:var(--text-2)}
+    .filter-clear{padding:5px 12px;border-radius:var(--radius);border:1.5px solid var(--border);
+      background:transparent;color:var(--text);font-size:12px;cursor:pointer}
+    .filter-clear:disabled{opacity:.45;cursor:not-allowed}
+    .filter-tag-toggle{padding:5px 12px;border-radius:var(--radius);border:1.5px solid var(--border);
+      background:transparent;color:var(--text-2);font-size:12px;cursor:pointer;margin-left:8px}
+
     .group{margin-bottom:16px}
     .group-head{display:flex;align-items:center;gap:8px;padding:8px 4px;cursor:pointer;user-select:none}
     .group-head .arrow{font-size:12px;color:var(--text-2);transition:.2s}
@@ -211,6 +225,19 @@
   <div class="notice-scroll-box" id="noticeList"></div>
 
   <div class="section-title">收录站点列表</div>
+
+  <div class="filter-panel" id="adminFilterPanel">
+    <input class="filter-search" id="adminSearch" type="search" placeholder="搜索站名、链接、标签或备注…">
+    <div class="filter-label">分组</div>
+    <div class="chip-row" id="adminGroupFilter"></div>
+    <div class="filter-label">标签（可多选）<button class="filter-tag-toggle" id="adminTagToggle" type="button">展开</button></div>
+    <div class="chip-row" id="adminTagFilter" style="display:none"></div>
+    <div class="filter-foot">
+      <span id="adminFilterCount"></span>
+      <button class="filter-clear" id="adminFilterClear" type="button">清除筛选</button>
+    </div>
+  </div>
+
   <div id="siteList"></div>
 </main>
 
@@ -233,6 +260,12 @@ let registry = {
 let currentGroups = [];
 let currentTags = [];
 let collapsedGroups = [];
+
+/* 站点搜索筛选状态（第1轮新增）：编辑/删除/新增后保留，不重置 */
+let adminSearch = "";
+let adminFilterGroup = "all";
+let adminFilterTags = [];
+let adminTagExpanded = false;
 
 const STORAGE_KEY = 'api_tool_registry_draft';
 const PUBLISH_CONFIG_KEY = 'admin_publish_config';
@@ -267,7 +300,103 @@ async function loadData() {
 
 function render() {
   renderNotices();
+  renderAdminFilter();
   renderSites();
+}
+
+/* ============ 站点搜索筛选（第1轮新增） ============ */
+function escAdmin(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function isAdminFiltering() {
+  return adminSearch.trim() !== "" || adminFilterGroup !== "all" || adminFilterTags.length > 0;
+}
+
+function getFilteredAdminSites() {
+  let arr = (registry.sites || []).slice();
+  if (adminSearch.trim()) {
+    const q = adminSearch.trim().toLowerCase();
+    arr = arr.filter(s =>
+      (s.name || "").toLowerCase().includes(q) ||
+      (s.invite || "").toLowerCase().includes(q) ||
+      (s.note || "").toLowerCase().includes(q) ||
+      (s.group || "").toLowerCase().includes(q) ||
+      (s.tags || []).some(t => String(t).toLowerCase().includes(q))
+    );
+  }
+  if (adminFilterGroup !== "all") arr = arr.filter(s => s.group === adminFilterGroup);
+  if (adminFilterTags.length) arr = arr.filter(s => adminFilterTags.every(t => (s.tags || []).includes(t)));
+  return arr;
+}
+
+function renderAdminFilter() {
+  bindAdminFilterEvents();
+  const groupWrap = document.getElementById("adminGroupFilter");
+  const tagWrap = document.getElementById("adminTagFilter");
+  const countEl = document.getElementById("adminFilterCount");
+  const clearBtn = document.getElementById("adminFilterClear");
+  const tagToggle = document.getElementById("adminTagToggle");
+  if (!groupWrap || !tagWrap) return;
+
+  /* 分组/标签被管理功能删掉后，清掉失效的筛选条件 */
+  const allGroups = [...currentGroups];
+  (registry.sites || []).forEach(s => { if (s.group && !allGroups.includes(s.group)) allGroups.push(s.group); });
+  if (adminFilterGroup !== "all" && !allGroups.includes(adminFilterGroup)) adminFilterGroup = "all";
+  adminFilterTags = adminFilterTags.filter(t => currentTags.includes(t));
+
+  const total = (registry.sites || []).length;
+  const groupChips = [`<span class="chip ${adminFilterGroup === "all" ? "active" : ""}" data-group="all">全部 ${total}</span>`];
+  allGroups.forEach(g => {
+    const n = (registry.sites || []).filter(s => s.group === g).length;
+    groupChips.push(`<span class="chip ${adminFilterGroup === g ? "active" : ""}" data-group="${escAdmin(g)}">${escAdmin(g)} ${n}</span>`);
+  });
+  groupWrap.innerHTML = groupChips.join("");
+  groupWrap.querySelectorAll(".chip").forEach(c => {
+    c.onclick = () => { adminFilterGroup = c.dataset.group; renderAdminFilter(); renderSites(); };
+  });
+
+  tagWrap.innerHTML = currentTags.map(t =>
+    `<span class="chip ${adminFilterTags.includes(t) ? "active" : ""}" data-tag="${escAdmin(t)}">${escAdmin(t)}</span>`
+  ).join("");
+  tagWrap.querySelectorAll(".chip").forEach(c => {
+    c.onclick = () => {
+      const t = c.dataset.tag;
+      const i = adminFilterTags.indexOf(t);
+      if (i >= 0) adminFilterTags.splice(i, 1); else adminFilterTags.push(t);
+      renderAdminFilter(); renderSites();
+    };
+  });
+  tagWrap.style.display = adminTagExpanded ? "flex" : "none";
+  if (tagToggle) {
+    tagToggle.textContent = adminTagExpanded ? "收起" : (adminFilterTags.length ? `展开（已选 ${adminFilterTags.length}）` : "展开");
+    tagToggle.onclick = () => { adminTagExpanded = !adminTagExpanded; renderAdminFilter(); };
+  }
+
+  if (countEl) countEl.textContent = `显示 ${getFilteredAdminSites().length} / ${total}`;
+  if (clearBtn) {
+    clearBtn.disabled = !isAdminFiltering();
+    clearBtn.onclick = () => {
+      adminSearch = "";
+      adminFilterGroup = "all";
+      adminFilterTags = [];
+      const input = document.getElementById("adminSearch");
+      if (input) input.value = "";
+      renderAdminFilter(); renderSites();
+    };
+  }
+}
+
+function bindAdminFilterEvents() {
+  const input = document.getElementById("adminSearch");
+  if (input && !input.dataset.bound) {
+    input.dataset.bound = "1";
+    input.addEventListener("input", e => {
+      adminSearch = e.target.value;
+      renderAdminFilter();
+      renderSites();
+    });
+  }
 }
 
 function renderNotices() {
@@ -316,15 +445,18 @@ function renderNotices() {
 
 function renderSites() {
   const wrap = document.getElementById("siteList");
+  const filtering = isAdminFiltering();
+  const visibleSites = getFilteredAdminSites();
   const allGroups = [...currentGroups];
   registry.sites.forEach(s => { if(s.group && !allGroups.includes(s.group)) allGroups.push(s.group); });
 
   const html = [];
   allGroups.forEach(g => {
-    const items = registry.sites.filter(s => s.group === g);
-    if(!items.length && !currentGroups.includes(g)) return;
-    
-    const isCollapsed = collapsedGroups.includes(g);
+    const items = visibleSites.filter(s => s.group === g);
+    if(!items.length && (filtering || !currentGroups.includes(g))) return;
+
+    /* 筛选中自动展开匹配分组，不受之前的折叠状态影响 */
+    const isCollapsed = !filtering && collapsedGroups.includes(g);
     html.push(`<section class="group ${isCollapsed ? 'collapsed' : ''}" data-group="${g}">
       <div class="group-head" onclick="toggleGroup('${g}')">
         <span class="arrow">▼</span>
@@ -339,9 +471,13 @@ function renderSites() {
 
   if(registry.sites.length === 0) {
     wrap.innerHTML = `<div style="text-align:center;color:#999;padding:20px">暂无收录站点</div>`;
+  } else if(filtering && visibleSites.length === 0) {
+    wrap.innerHTML = `<div style="text-align:center;color:#999;padding:20px">没有匹配的站点</div>`;
   } else {
     wrap.innerHTML = html.join("");
   }
+  /* 同步面板计数、分组数量与清除按钮状态（不重建搜索输入框，不丢焦点） */
+  renderAdminFilter();
 }
 
 function cardHTML(s) {
@@ -436,9 +572,10 @@ window.saveSiteForm = () => {
     const activeGroup = document.querySelector("#groupPicker .chip.active");
     const group = activeGroup ? activeGroup.dataset.group : "其他";
     const tags = [...document.querySelectorAll("#tagPicker .chip.active")].map(c => c.dataset.tag);
-    const obj = { id, name, invite, group, tags, note: document.getElementById("f-note").value.trim() };
-    
     const idx = registry.sites.findIndex(x => x.id === id);
+    const obj = { id, name, invite, group, tags, note: document.getElementById("f-note").value.trim(),
+      addedAt: idx >= 0 ? (registry.sites[idx].addedAt || "") : new Date().toISOString().split("T")[0] };
+
     if(idx >= 0) { registry.sites[idx] = obj; } else { registry.sites.push(obj); }
 
     saveToLocal();
@@ -498,7 +635,8 @@ function openManage(type) {
   
   const listHtml = list.map((item, i) => `
     <div class="manage-item">
-      <span>${item}</span>
+      <span style="flex:1">${item}</span>
+      ${isGroup ? `<button onclick="moveManageItem('${type}', ${i}, -1)" ${i === 0 ? "disabled" : ""} style="border-color:var(--border);color:var(--text);margin-right:6px">↑</button><button onclick="moveManageItem('${type}', ${i}, 1)" ${i === list.length - 1 ? "disabled" : ""} style="border-color:var(--border);color:var(--text);margin-right:6px">↓</button>` : ""}
       <button onclick="deleteManageItem('${type}', ${i})">删除</button>
     </div>
   `).join("");
@@ -518,6 +656,17 @@ function openManage(type) {
   `;
   document.getElementById("modalMask").classList.add("show");
 }
+
+window.moveManageItem = (type, index, dir) => {
+  const list = type === 'group' ? currentGroups : currentTags;
+  const j = index + dir; if (j < 0 || j >= list.length) return;
+  [list[index], list[j]] = [list[j], list[index]];
+  if (type === 'group') registry.presetGroups = currentGroups;
+  else registry.presetTags = currentTags;
+  saveToLocal();
+  renderAdminFilter(); renderSites();
+  openManage(type);
+};
 
 window.addManageItem = (type) => {
   const val = document.getElementById("m-new-name").value.trim();

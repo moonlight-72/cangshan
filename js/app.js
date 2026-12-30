@@ -51,6 +51,49 @@ const APP_VERSION = "v1.2.5"; // 👈 版本号已升级
 function uid() { return "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function todayStr() { const d = new Date(); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ============ 第3轮：分组下拉 / 重复合并 / 收录同步共用工具 ============ */
+const KEY_SYNC_IGNORED = "axc_sync_ignored_v1";
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } }
+function registrySnapshot(r) { return { name: r.name || "", invite: r.invite || "", group: r.group || "", tags: [...(r.tags || [])], note: r.note || "" }; }
+function makeSiteFromRegistry(r, finalGroup, finalTags) {
+  let host = ""; try { host = new URL(r.invite).origin; } catch {}
+  return { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: finalGroup, tags: [...finalTags], note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(finalGroup), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host, siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, sourceSnapshot: registrySnapshot(r), createdAt: new Date().toISOString(), lastOpenedAt: "" };
+}
+function findDuplicateSite(r) {
+  const rHost = hostOf(r.invite);
+  return state.sites.find(s => !s.sourceId && (
+    (rHost && [s.invite, s.apiEndpoint, s.shareLink].some(u => hostOf(u) === rHost)) ||
+    (s.name && r.name && s.name.trim() === r.name.trim())
+  )) || null;
+}
+function mergeSiteWithRegistry(site, r) {
+  site.sourceId = r.id;
+  site.sourceSnapshot = registrySnapshot(r);
+  (r.tags || []).forEach(t => { if (!(site.tags || []).includes(t)) site.tags = [...(site.tags || []), t]; if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
+  if (r.note && !(site.note || "").includes(r.note)) site.note = site.note ? site.note + "\n" + r.note : r.note;
+  if (!site.apiEndpoint) { try { site.apiEndpoint = new URL(r.invite).origin; } catch {} }
+  return site;
+}
+/* 真下拉框：选项为现有分组 +「＋ 新建分组」，选新建时才显示输入框 */
+function groupSelectHTML(selectId, inputId, groups, selected, extraOption) {
+  const opts = [];
+  if (extraOption) opts.push(`<option value="${esc(extraOption.value)}" ${selected === extraOption.value ? "selected" : ""}>${esc(extraOption.label)}</option>`);
+  groups.forEach(g => opts.push(`<option value="${esc(g)}" ${selected === g ? "selected" : ""}>${esc(g)}</option>`));
+  opts.push(`<option value="__new__" ${selected === "__new__" ? "selected" : ""}>＋ 新建分组</option>`);
+  return `<select id="${selectId}">${opts.join("")}</select><input id="${inputId}" placeholder="输入新分组名称" style="display:${selected === "__new__" ? "block" : "none"};margin-top:8px;">`;
+}
+function bindGroupSelect(selectId, inputId) {
+  const sel = document.getElementById(selectId), input = document.getElementById(inputId);
+  if (!sel || !input) return;
+  sel.onchange = () => { input.style.display = sel.value === "__new__" ? "block" : "none"; if (sel.value === "__new__") input.focus(); };
+}
+function getGroupSelectValue(selectId, inputId) {
+  const sel = document.getElementById(selectId), input = document.getElementById(inputId);
+  if (!sel) return "";
+  if (sel.value === "__new__") return (input ? input.value.trim() : "") || "其他";
+  return sel.value;
+}
 function linkify(text) {
   if (!text) return "";
   const urlRe = /(https?:\/\/[a-zA-Z0-9\-\._~:\/\?#\[\]@!$&'()*+,;=%]+)/g;
@@ -202,6 +245,7 @@ async function fetchLatestRegistry(showPopup = true) {
       renderRegistry();
       updateNoticeBadge();
       if (showPopup) showNewNoticesPopup();
+      else setTimeout(() => showRegistrySyncModal(false), 600);
     }
   } catch (e) {
     if (localStorage.getItem('axc_registry_override') && showPopup) {
@@ -348,7 +392,9 @@ function sortSites(arr) {
   else if (mode === "balance-desc") sorted.sort((a, b) => num(b.balance) - num(a.balance));
   else if (mode === "balance-asc") sorted.sort((a, b) => num(a.balance) - num(b.balance));
   else if (mode === "recent") sorted.sort((a, b) => (b.lastOpenedAt || "").localeCompare(a.lastOpenedAt || ""));
-  else sorted.sort(byCommon);
+  else if (mode === "created-desc") sorted.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  else if (mode === "created-asc") sorted.sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+  else sorted.sort((a, b) => byCommon(a, b) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   return sorted;
 }
 
@@ -569,7 +615,7 @@ function openSiteForm(id) {
     <div class="field"><label>站名 *</label><input id="f-name" value="${esc(s.name)}"></div>
     <div class="field"><label>主链接 *</label><input id="f-invite" value="${esc(s.invite)}" placeholder="用于自己跳转（首页或签到页）"></div>
     <div class="field"><label>分享邀请链接（可选）</label><input id="f-shareLink" value="${esc(s.shareLink||'')}" placeholder="用于批量复制分享给别人"></div>
-    <div class="field"><label>分组</label><input id="f-group" value="${esc(s.group)}" list="groupList"><datalist id="groupList">${state.settings.groups.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
+    <div class="field"><label>分组</label>${groupSelectHTML("f-group", "f-group-new", state.settings.groups.includes(s.group) ? state.settings.groups : [...state.settings.groups, s.group].filter(Boolean), s.group)}</div>
     <div class="field"><label>标签（可多选）</label><div class="tag-picker" id="tagPicker">${tagPicker}</div></div>
     <div class="field"><label>备注</label><textarea id="f-note">${esc(s.note)}</textarea></div>
     <div class="field"><label>是否有签到</label><select id="f-hasCheckin"><option value="0" ${!s.hasCheckin ? "selected" : ""}>否</option><option value="1" ${s.hasCheckin ? "selected" : ""}>是</option></select></div>
@@ -595,6 +641,7 @@ function openSiteForm(id) {
   `);
   
   document.getElementById("btnTutorialFromForm").onclick = showTutorial;
+  bindGroupSelect("f-group", "f-group-new");
   document.querySelectorAll("#tagPicker .chip").forEach(c => c.onclick = () => c.classList.toggle("active"));
   document.getElementById("btnCancel").onclick = closeModal;
   document.getElementById("btnSave").onclick = () => {
@@ -604,13 +651,14 @@ function openSiteForm(id) {
     const tags = [...document.querySelectorAll("#tagPicker .chip.active")].map(c => c.dataset.tag);
     const obj = {
       id: s.id || uid(), name, invite, shareLink: document.getElementById("f-shareLink").value.trim(), 
-      group: document.getElementById("f-group").value.trim() || "其他", tags, note: document.getElementById("f-note").value.trim(), 
+      group: getGroupSelectValue("f-group", "f-group-new") || "其他", tags, note: document.getElementById("f-note").value.trim(), 
       hasCheckin: document.getElementById("f-hasCheckin").value === "1", todayCheckedIn: s.todayCheckedIn || false, lastCheckinDate: s.lastCheckinDate || "",
       balance: document.getElementById("f-balance").value.trim(), quotaPerUnit: parseFloat(document.getElementById("f-quota").value) || 500000, 
       currency: document.getElementById("f-currency").value, apiEndpoint: document.getElementById("f-api").value.trim(), modelRatio: parseFloat(document.getElementById("f-ratio").value) || 1, 
       accessToken: document.getElementById("f-token").value.trim(), siteType: document.getElementById("f-siteType").value, userId: document.getElementById("f-uid").value.trim(), 
-      sourceId: s.sourceId || null, createdAt: s.createdAt || new Date().toISOString(), lastOpenedAt: s.lastOpenedAt || ""
+      sourceId: s.sourceId || null, sourceSnapshot: s.sourceSnapshot || null, createdAt: s.createdAt || new Date().toISOString(), lastOpenedAt: s.lastOpenedAt || ""
     };
+    if (!state.settings.groups.includes(obj.group)) { state.settings.groups.push(obj.group); store.saveSettings(state.settings); renderGroupFilter(); }
     if (editing) state.sites = state.sites.map(x => x.id === obj.id ? obj : x); else state.sites.push(obj);
     store.saveSites(state.sites); closeModal(); renderList(); renderRegistry(); toast(editing ? "已保存" : "已添加");
   };
@@ -653,7 +701,9 @@ function renderRegistry() {
   if (!list.length) { wrap.innerHTML = `<div class="empty">没有匹配的收录站点</div>`; return; }
   
   const groups = [...(REGISTRY.presetGroups||[])]; list.forEach(s => { if (s.group && !groups.includes(s.group)) groups.push(s.group); });
-  const html = []; groups.forEach(g => { const items = list.filter(s => s.group === g); if (!items.length) return; const collapsed = state.regCollapsed.includes(g); html.push(`<section class="group ${collapsed ? "collapsed" : ""}" data-group="${esc(g)}"><div class="group-head"><span class="arrow">▼</span><span class="gname">${esc(g)}</span><span class="gcount">${items.length}</span></div><div class="group-body">${items.map(regCardHTML).join("")}</div></section>`); });
+  const regDir = state.settings.sortMode === "created-asc" ? 1 : -1;
+  const regKey = s => s.addedAt || ((s.tags || []).includes("新增") ? "9999-12-31" : "");
+  const html = []; groups.forEach(g => { const items = list.filter(s => s.group === g).sort((a, b) => regDir * regKey(a).localeCompare(regKey(b))); if (!items.length) return; const collapsed = state.regCollapsed.includes(g); html.push(`<section class="group ${collapsed ? "collapsed" : ""}" data-group="${esc(g)}"><div class="group-head"><span class="arrow">▼</span><span class="gname">${esc(g)}</span><span class="gcount">${items.length}</span></div><div class="group-body">${items.map(regCardHTML).join("")}</div></section>`); });
   wrap.innerHTML = html.join("");
   
   wrap.querySelectorAll(".group-head").forEach(h => { h.onclick = () => { const sec = h.parentElement; const g = sec.dataset.group; sec.classList.toggle("collapsed"); const set = new Set(state.regCollapsed); if (sec.classList.contains("collapsed")) set.add(g); else set.delete(g); state.regCollapsed = [...set]; }; });
@@ -687,130 +737,198 @@ document.getElementById("btnSelectAllReg").onclick = () => {
   renderRegistry();
 };
 
+document.getElementById("btnCheckRegSync").onclick = () => showRegistrySyncModal(true);
 document.getElementById("btnBatchAddReg").onclick = () => {
   if(state.selectedRegIds.size === 0) return toast("请先勾选要添加的站点");
-  
-  let missingTagsSet = new Set();
-  let missingGroupsSet = new Set();
-  let validToAddCount = 0;
-
+  let missingTagsSet = new Set(), missingGroupsSet = new Set(), validToAddCount = 0, mergeCount = 0;
   state.selectedRegIds.forEach(id => {
     const r = REGISTRY.sites.find(s => s.id === id);
-    if (r && !state.sites.some(x => x.sourceId === r.id)) {
-      validToAddCount++;
-      if (r.group && !state.settings.groups.includes(r.group)) missingGroupsSet.add(r.group);
-      (r.tags || []).forEach(t => {
-        if (!state.settings.tags.includes(t)) missingTagsSet.add(t);
-      });
-    }
+    if (!r || state.sites.some(x => x.sourceId === r.id)) return;
+    if (findDuplicateSite(r)) { mergeCount++; return; }
+    validToAddCount++;
+    if (r.group && !state.settings.groups.includes(r.group)) missingGroupsSet.add(r.group);
+    (r.tags || []).forEach(t => { if (!state.settings.tags.includes(t)) missingTagsSet.add(t); });
   });
-
-  if (validToAddCount === 0) return toast("选中的站点都已经添加过了");
-
-  const missingTags = [...missingTagsSet];
-  const missingGroups = [...missingGroupsSet];
-
+  if (validToAddCount === 0 && mergeCount === 0) return toast("选中的站点都已经添加过了");
+  const missingTags = [...missingTagsSet], missingGroups = [...missingGroupsSet];
+  const doBatch = (keepTags) => {
+    missingGroups.forEach(g => { if (!state.settings.groups.includes(g)) state.settings.groups.push(g); });
+    if (keepTags) missingTags.forEach(t => { if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
+    let added = 0, merged = 0;
+    state.selectedRegIds.forEach(id => {
+      const r = REGISTRY.sites.find(s => s.id === id);
+      if (!r || state.sites.some(x => x.sourceId === r.id)) return;
+      const dup = findDuplicateSite(r);
+      if (dup) { mergeSiteWithRegistry(dup, r); merged++; return; }
+      const finalTags = keepTags ? [...(r.tags || [])] : (r.tags || []).filter(t => !missingTags.includes(t));
+      state.sites.push(makeSiteFromRegistry(r, r.group, finalTags)); added++;
+    });
+    store.saveSettings(state.settings); store.saveSites(state.sites);
+    renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry();
+    state.selectedRegIds.clear(); closeModal();
+    toast(`成功添加 ${added} 个站点${merged ? `，合并 ${merged} 个已有的` : ""}`);
+  };
   if (missingTags.length > 0 || missingGroups.length > 0) {
     let html = `<h3>批量添加确认</h3>`;
-    html += `<div style="font-size:14px; margin-bottom:12px;">即将添加 <b>${validToAddCount}</b> 个站点。</div>`;
+    html += `<div style="font-size:14px; margin-bottom:12px;">即将添加 <b>${validToAddCount}</b> 个站点${mergeCount ? `，另有 <b>${mergeCount}</b> 个与你已有的站点重复，将自动合并（保留令牌、余额等本地数据）` : ""}。</div>`;
     if (missingGroups.length > 0) html += `<div style="font-size:13px; color:var(--danger); margin-bottom:8px;">检测到缺少分组：${missingGroups.map(g => `【${esc(g)}】`).join("、")}。点击下方按钮将自动按原名称新建。</div>`;
     if (missingTags.length > 0) html += `<div style="font-size:13px; color:var(--text-2); margin-top:12px; background:rgba(138, 155, 168, 0.1); padding:10px; border-radius:6px;">检测到缺少标签：${missingTags.map(t => `【${esc(t)}】`).join("、")}</div>`;
-    
     html += `<div class="btn-row" style="margin-top:20px;"><button class="btn" id="btnBatchDropTags">剔除新标签并添加</button><button class="btn primary" id="btnBatchKeepTags">保留新标签并添加</button></div>`;
     showModal(html);
-    
-    document.getElementById("btnBatchDropTags").onclick = () => {
-      missingGroups.forEach(g => { if (!state.settings.groups.includes(g)) state.settings.groups.push(g); });
-      let count = 0;
-      state.selectedRegIds.forEach(id => {
-        const r = REGISTRY.sites.find(s => s.id === id);
-        if (r && !state.sites.some(x => x.sourceId === r.id)) {
-          let finalTags = (r.tags || []).filter(t => !missingTags.includes(t));
-          let host = ""; try { host = new URL(r.invite).origin; } catch {}
-          const obj = { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: r.group, tags: finalTags, note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(r.group), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host ? host : "", siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, createdAt: new Date().toISOString(), lastOpenedAt: "" };
-          state.sites.push(obj); count++;
-        }
-      });
-      store.saveSettings(state.settings); store.saveSites(state.sites);
-      renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry();
-      state.selectedRegIds.clear(); closeModal(); toast(`成功添加 ${count} 个站点（已剔除新标签）`);
-    };
-    
-    document.getElementById("btnBatchKeepTags").onclick = () => {
-      missingGroups.forEach(g => { if (!state.settings.groups.includes(g)) state.settings.groups.push(g); });
-      missingTags.forEach(t => { if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
-      let count = 0;
-      state.selectedRegIds.forEach(id => {
-        const r = REGISTRY.sites.find(s => s.id === id);
-        if (r && !state.sites.some(x => x.sourceId === r.id)) {
-          let host = ""; try { host = new URL(r.invite).origin; } catch {}
-          const obj = { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: r.group, tags: [...(r.tags || [])], note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(r.group), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host ? host : "", siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, createdAt: new Date().toISOString(), lastOpenedAt: "" };
-          state.sites.push(obj); count++;
-        }
-      });
-      store.saveSettings(state.settings); store.saveSites(state.sites);
-      renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry();
-      state.selectedRegIds.clear(); closeModal(); toast(`成功添加 ${count} 个站点（已保留新标签）`);
-    };
+    document.getElementById("btnBatchDropTags").onclick = () => doBatch(false);
+    document.getElementById("btnBatchKeepTags").onclick = () => doBatch(true);
     return;
   }
-
-  let count = 0;
-  state.selectedRegIds.forEach(id => {
-    const r = REGISTRY.sites.find(s => s.id === id);
-    if(r && !state.sites.some(x => x.sourceId === r.id)) { addFromRegistry(id); count++; }
-  });
-  state.selectedRegIds.clear(); renderRegistry();
-  toast(`成功添加 ${count} 个站点到我的站点`);
+  doBatch(true);
 };
 
-function addFromRegistry(rid) {
+function addFromRegistry(rid, forceNew) {
   const r = REGISTRY.sites.find(s => s.id === rid); if (!r) return;
   if (state.sites.some(x => x.sourceId === r.id)) { toast("已经添加过了"); return; }
-  
+  if (!forceNew) {
+    const dup = findDuplicateSite(r);
+    if (dup) {
+      showModal(`
+        <h3>可能是同一个站点</h3>
+        <div style="font-size:14px; line-height:1.7; margin-bottom:12px;">你已有的「<b>${esc(dup.name)}</b>」和收录站「<b>${esc(r.name)}</b>」域名或站名相同，可能是同一个站。合并会保留你的令牌、余额、签到等本地数据，并把收录的标签和备注补进来。</div>
+        <div class="btn-row" style="margin-top:20px;"><button class="btn" id="btnDupCancel">取消</button><button class="btn" id="btnDupNew">照样新增</button><button class="btn primary" id="btnDupMerge">合并</button></div>
+      `);
+      document.getElementById("btnDupCancel").onclick = closeModal;
+      document.getElementById("btnDupNew").onclick = () => { closeModal(); addFromRegistry(rid, true); };
+      document.getElementById("btnDupMerge").onclick = () => {
+        mergeSiteWithRegistry(dup, r);
+        store.saveSettings(state.settings); store.saveSites(state.sites);
+        renderTagFilter(); renderList(); renderRegistry(); closeModal(); toast("已合并，不会再重复");
+      };
+      return;
+    }
+  }
   const missingGroup = r.group && !state.settings.groups.includes(r.group);
   const missingTags = (r.tags || []).filter(t => !state.settings.tags.includes(t));
-  
+  const doAdd = (keepTags) => {
+    let finalGroup = r.group;
+    if (missingGroup) {
+      const v = getGroupSelectValue("reg-group-select", "reg-group-new");
+      finalGroup = v === "__reg_group__" ? r.group : v;
+      if (!state.settings.groups.includes(finalGroup)) state.settings.groups.push(finalGroup);
+    }
+    if (keepTags) missingTags.forEach(t => { if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
+    const finalTags = keepTags ? [...(r.tags || [])] : (r.tags || []).filter(t => !missingTags.includes(t));
+    store.saveSettings(state.settings);
+    state.sites.push(makeSiteFromRegistry(r, finalGroup, finalTags));
+    store.saveSites(state.sites); renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry(); closeModal();
+    toast(keepTags ? "站点已添加（已保留新标签）" : "站点已添加（已剔除新标签）");
+  };
   if (missingGroup || missingTags.length > 0) {
     let html = `<h3>添加提示</h3>`;
     html += `<div style="font-size:14px; color:var(--text); margin-bottom:12px;">即将添加站点：<b>${esc(r.name)}</b></div>`;
-    if (missingGroup) html += `<div class="field" style="margin-top:12px;"><label>本地缺少分组【${esc(r.group)}】，请选择或输入新的分组名称：</label><input type="text" id="reg-new-group" value="${esc(r.group)}" list="regGroupList" style="width:100%; padding:10px; border:1.5px solid var(--border); border-radius:6px;"><datalist id="regGroupList">${state.settings.groups.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>`;
+    if (missingGroup) html += `<div class="field" style="margin-top:12px;"><label>本地缺少分组【${esc(r.group)}】，请选择：</label>${groupSelectHTML("reg-group-select", "reg-group-new", state.settings.groups, "__reg_group__", { value: "__reg_group__", label: r.group + "（新建此分组）" })}</div>`;
     if (missingTags.length > 0) html += `<div class="field" style="margin-top:12px; background:rgba(138, 155, 168, 0.1); padding:10px; border-radius:6px;"><div style="font-size:13px; color:var(--text-2);">本地缺少标签：${missingTags.map(t => `【${esc(t)}】`).join("、")}</div></div>`;
     html += `<div class="btn-row" style="margin-top:20px;"><button class="btn" id="btnRegDropTags">剔除新标签并添加</button><button class="btn primary" id="btnRegKeepTags">保留新标签并添加</button></div>`;
     showModal(html);
-    
-    document.getElementById("btnRegDropTags").onclick = () => {
-      let finalGroup = r.group;
-      if (missingGroup) {
-        const inputGroup = document.getElementById("reg-new-group").value.trim();
-        if (inputGroup) { finalGroup = inputGroup; if (!state.settings.groups.includes(finalGroup)) state.settings.groups.push(finalGroup); } else { finalGroup = "其他"; }
-      }
-      let finalTags = (r.tags || []).filter(t => !missingTags.includes(t));
-      store.saveSettings(state.settings);
-      let host = ""; try { host = new URL(r.invite).origin; } catch {}
-      const obj = { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: finalGroup, tags: finalTags, note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(finalGroup), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host ? host : "", siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, createdAt: new Date().toISOString(), lastOpenedAt: "" };
-      state.sites.push(obj); store.saveSites(state.sites); renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry(); closeModal(); toast("站点已添加（已剔除新标签）");
-    };
-    
-    document.getElementById("btnRegKeepTags").onclick = () => {
-      let finalGroup = r.group;
-      if (missingGroup) {
-        const inputGroup = document.getElementById("reg-new-group").value.trim();
-        if (inputGroup) { finalGroup = inputGroup; if (!state.settings.groups.includes(finalGroup)) state.settings.groups.push(finalGroup); } else { finalGroup = "其他"; }
-      }
-      missingTags.forEach(t => { if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
-      let finalTags = [...(r.tags || [])];
-      store.saveSettings(state.settings);
-      let host = ""; try { host = new URL(r.invite).origin; } catch {}
-      const obj = { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: finalGroup, tags: finalTags, note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(finalGroup), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host ? host : "", siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, createdAt: new Date().toISOString(), lastOpenedAt: "" };
-      state.sites.push(obj); store.saveSites(state.sites); renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry(); closeModal(); toast("站点已添加（已保留新标签）");
-    };
+    bindGroupSelect("reg-group-select", "reg-group-new");
+    document.getElementById("btnRegDropTags").onclick = () => doAdd(false);
+    document.getElementById("btnRegKeepTags").onclick = () => doAdd(true);
     return;
   }
+  state.sites.push(makeSiteFromRegistry(r, r.group, [...(r.tags || [])]));
+  store.saveSites(state.sites); renderList(); renderRegistry(); toast("已添加");
+}
 
-  let host = ""; try { host = new URL(r.invite).origin; } catch {}
-  const obj = { id: uid(), name: r.name, invite: r.invite, shareLink: "", group: r.group, tags: [...(r.tags || [])], note: r.note || "", hasCheckin: ["有签到", "限制签到"].includes(r.group), todayCheckedIn: false, lastCheckinDate: "", balance: "", quotaPerUnit: "500000", currency: "CNY", apiEndpoint: host ? host : "", siteType: "newapi", modelRatio: "1", accessToken: "", userId: "", sourceId: r.id, createdAt: new Date().toISOString(), lastOpenedAt: "" };
-  state.sites.push(obj); store.saveSites(state.sites); renderList(); renderRegistry(); toast("已添加");
+/* ============ 第3轮：收录更新同步（三方对比） ============ */
+const SYNC_FIELDS = [
+  { key: "name", label: "站名" }, { key: "invite", label: "链接" },
+  { key: "group", label: "分组" }, { key: "tags", label: "标签" }, { key: "note", label: "备注" }
+];
+function syncFieldText(v) { return Array.isArray(v) ? (v.length ? v.join("、") : "（无）") : (v || "（空）"); }
+function syncFieldEqual(a, b) { return JSON.stringify(a ?? (Array.isArray(b) ? [] : "")) === JSON.stringify(b ?? (Array.isArray(a) ? [] : "")); }
+function getSyncIgnored() { try { return JSON.parse(localStorage.getItem(KEY_SYNC_IGNORED) || "{}"); } catch { return {}; } }
+function computeRegistryDiffs() {
+  const ignored = getSyncIgnored();
+  const diffs = [], delisted = [];
+  state.sites.filter(s => s.sourceId).forEach(site => {
+    const r = REGISTRY.sites.find(x => x.id === site.sourceId);
+    if (!r) {
+      if (!(ignored[site.id] && ignored[site.id].__delisted)) delisted.push({ site });
+      return;
+    }
+    const snap = site.sourceSnapshot || null;
+    const fields = [];
+    SYNC_FIELDS.forEach(f => {
+      const mine = f.key === "tags" ? [...(site.tags || [])] : (site[f.key] || "");
+      const theirs = f.key === "tags" ? [...(r.tags || [])] : (r[f.key] || "");
+      if (syncFieldEqual(mine, theirs)) return;
+      if (ignored[site.id] && ignored[site.id][f.key] === JSON.stringify(theirs)) return;
+      let kind, defaultCheck = false;
+      if (!snap) kind = "unknown";
+      else {
+        const base = f.key === "tags" ? [...(snap.tags || [])] : (snap[f.key] || "");
+        const regChanged = !syncFieldEqual(base, theirs);
+        const userChanged = !syncFieldEqual(base, mine);
+        if (!regChanged) return;
+        kind = userChanged ? "conflict" : "safe";
+        defaultCheck = kind === "safe" && ["invite", "group", "tags"].includes(f.key);
+      }
+      fields.push({ key: f.key, label: f.label, mine, theirs, kind, defaultCheck });
+    });
+    if (fields.length) diffs.push({ site, registry: r, fields });
+  });
+  return { diffs, delisted };
+}
+function showRegistrySyncModal(manual) {
+  const { diffs, delisted } = computeRegistryDiffs();
+  if (!diffs.length && !delisted.length) { if (manual) toast("收录信息已是最新，没有需要同步的"); return false; }
+  let html = `<h3>收录站点有更新</h3><div style="font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:12px;">勾选要覆盖到你的卡片的项目。令牌、余额、签到、常用等本地数据不会被覆盖。标「冲突」的是你和收录都改过的，标「无法判断」的是老卡片第一次比对。</div>`;
+  html += `<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn" id="btnSyncAll" style="padding:6px;font-size:12px;">全选</button><button class="btn" id="btnSyncNone" style="padding:6px;font-size:12px;">全不选</button></div>`;
+  html += `<div style="max-height:52vh;overflow-y:auto;padding-right:4px;">`;
+  diffs.forEach(d => {
+    html += `<div style="border:1.5px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;"><div style="font-weight:600;margin-bottom:8px;">${esc(d.site.name)}${d.site.name !== d.registry.name ? ` <span style="color:var(--text-2);font-weight:400;">（收录名：${esc(d.registry.name)}）</span>` : ""}</div>`;
+    d.fields.forEach(f => {
+      const badge = f.kind === "conflict" ? '<span style="color:var(--danger);font-size:11px;">冲突</span>' : (f.kind === "unknown" ? '<span style="color:var(--text-2);font-size:11px;">无法判断来源</span>' : "");
+      html += `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px dashed #eee;font-size:13px;cursor:pointer;"><input type="checkbox" class="sync-check" data-site="${esc(d.site.id)}" data-field="${f.key}" ${f.defaultCheck ? "checked" : ""} style="margin-top:2px;"><span><b>${f.label}</b> ${badge}<br><span style="color:var(--text-2);word-break:break-all;">你的：${esc(syncFieldText(f.mine))}</span><br><span style="word-break:break-all;">收录：${esc(syncFieldText(f.theirs))}</span></span></label>`;
+    });
+    html += `</div>`;
+  });
+  delisted.forEach(d => {
+    html += `<div style="border:1.5px dashed var(--border);border-radius:8px;padding:10px;margin-bottom:10px;font-size:13px;">「<b>${esc(d.site.name)}</b>」已从收录库下架。你的卡片保留不动，要删请自己在列表里删。</div>`;
+  });
+  html += `</div><div class="btn-row" style="margin-top:16px;"><button class="btn" id="btnSyncLater">稍后再说</button><button class="btn" id="btnSyncIgnore">忽略本次</button><button class="btn primary" id="btnSyncApply">同步勾选的</button></div>`;
+  showModal(html);
+  const checks = () => [...document.querySelectorAll(".sync-check")];
+  document.getElementById("btnSyncAll").onclick = () => checks().forEach(c => c.checked = true);
+  document.getElementById("btnSyncNone").onclick = () => checks().forEach(c => c.checked = false);
+  document.getElementById("btnSyncLater").onclick = closeModal;
+  const settle = (apply) => {
+    const ignored = getSyncIgnored();
+    diffs.forEach(d => {
+      d.fields.forEach(f => {
+        const box = checks().find(c => c.dataset.site === d.site.id && c.dataset.field === f.key);
+        if (apply && box && box.checked) {
+          if (f.key === "invite") {
+            const oldHost = hostOf(d.site.invite);
+            d.site.invite = f.theirs;
+            if (oldHost && hostOf(d.site.apiEndpoint) === oldHost) { try { d.site.apiEndpoint = new URL(f.theirs).origin; } catch {} }
+          } else if (f.key === "tags") {
+            d.site.tags = [...f.theirs];
+            f.theirs.forEach(t => { if (!state.settings.tags.includes(t)) state.settings.tags.push(t); });
+          } else if (f.key === "group") {
+            d.site.group = f.theirs;
+            if (f.theirs && !state.settings.groups.includes(f.theirs)) state.settings.groups.push(f.theirs);
+          } else d.site[f.key] = f.theirs;
+        }
+      });
+      d.site.sourceSnapshot = registrySnapshot(d.registry);
+      delete ignored[d.site.id];
+    });
+    delisted.forEach(d => { ignored[d.site.id] = { ...(ignored[d.site.id] || {}), __delisted: true }; });
+    localStorage.setItem(KEY_SYNC_IGNORED, JSON.stringify(ignored));
+    store.saveSettings(state.settings); store.saveSites(state.sites);
+    renderGroupFilter(); renderTagFilter(); renderList(); renderRegistry(); closeModal();
+    toast(apply ? "已同步勾选的更新" : "已忽略本次更新");
+  };
+  document.getElementById("btnSyncIgnore").onclick = () => settle(false);
+  document.getElementById("btnSyncApply").onclick = () => settle(true);
+  return true;
 }
 
 function getProvider(modelName) {
@@ -1459,7 +1577,7 @@ function openManageSettings(type, tempSettings) {
   const isGroup = type === 'group';
   const list = isGroup ? tempSettings.groups : tempSettings.tags;
   const title = isGroup ? '管理分组' : '管理标签';
-  const listHtml = list.map((item, i) => `<div class="manage-item"><span>${item}</span><button onclick="deleteManageItemSettings('${type}', ${i})">删除</button></div>`).join("");
+  const listHtml = list.map((item, i) => `<div class="manage-item"><span style="flex:1">${esc(item)}</span>${isGroup ? `<button onclick="moveManageItemSettings('${type}', ${i}, -1)" ${i === 0 ? "disabled" : ""} style="margin-right:6px">↑</button><button onclick="moveManageItemSettings('${type}', ${i}, 1)" ${i === list.length - 1 ? "disabled" : ""} style="margin-right:6px">↓</button>` : ""}<button onclick="deleteManageItemSettings('${type}', ${i})">删除</button></div>`).join("");
   showModal(`
     <h3>${title}</h3>
     <div class="field"><div style="display:flex; gap:8px;"><input type="text" id="m-new-name" placeholder="输入新名称..." style="flex:1;"><button class="btn primary" style="width:80px;" onclick="addManageItemSettings('${type}')">+ 添加</button></div></div>
@@ -1469,6 +1587,13 @@ function openManageSettings(type, tempSettings) {
   window._tempManageSettings = tempSettings;
   document.getElementById("btnManageClose").onclick = () => { openSettings(); };
 }
+
+window.moveManageItemSettings = (type, index, dir) => {
+  const temp = window._tempManageSettings; const list = type === 'group' ? temp.groups : temp.tags;
+  const j = index + dir; if (j < 0 || j >= list.length) return;
+  [list[index], list[j]] = [list[j], list[index]];
+  openManageSettings(type, temp);
+};
 
 window.addManageItemSettings = (type) => {
   const val = document.getElementById("m-new-name").value.trim(); if (!val) return;
@@ -1486,12 +1611,13 @@ window.deleteManageItemSettings = (type, index) => {
       showModal(`
         <h3>转移站点并删除分组</h3>
         <div style="font-size:13px; margin-bottom:12px; color:var(--text-2); line-height:1.6;">该分组下有 <b>${usedSites.length}</b> 个站点正在使用。<br>请选择要将这些站点转移到哪个分组：</div>
-        <div class="field" style="margin-top:12px;"><input type="text" id="transfer-target-group" list="transferGroupList" placeholder="选择或输入新的分组名称" value="${otherGroups[0] || ''}" style="width:100%; padding:10px; border:1.5px solid var(--border); border-radius:6px;"><datalist id="transferGroupList">${otherGroups.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
+        <div class="field" style="margin-top:12px;">${groupSelectHTML("transfer-target-group", "transfer-group-new", otherGroups, otherGroups[0] || "__new__")}</div>
         <div class="btn-row" style="margin-top:20px;"><button class="btn" id="btnTransferCancel">取消</button><button class="btn primary" id="btnTransferConfirm">确认转移并删除</button></div>
       `);
+      bindGroupSelect("transfer-target-group", "transfer-group-new");
       document.getElementById("btnTransferCancel").onclick = () => openManageSettings(type, temp);
       document.getElementById("btnTransferConfirm").onclick = () => {
-        const targetGroup = document.getElementById("transfer-target-group").value.trim();
+        const targetGroup = getGroupSelectValue("transfer-target-group", "transfer-group-new");
         if (!targetGroup) { toast("请选择或输入目标分组"); return; }
         usedSites.forEach(s => { s.group = targetGroup; }); store.saveSites(state.sites); 
         if (!temp.groups.includes(targetGroup)) temp.groups.push(targetGroup);
